@@ -197,6 +197,7 @@ local function auraSettings(id, k, who, ap, main)
 	check(id .. ".bigdebuffs", "Big debuffs", "Show your own debuffs larger.", {path = k .. ".debuffs.big", apply = ap})
 	if main then
 		check(id .. ".bigstealable", "Big stealable buffs", "Show the buffs you can steal larger.", {path = k .. ".buffs.bigStealable", apply = ap})
+		check(id .. ".stealanim", "Stealable animation", "Show a spinning ring around the buffs you can steal or purge.", {path = k .. ".buffs.stealAnim", needs = k .. ".buffs.enable", apply = ap})
 	end
 	auraLayout(id .. ".", k, ap)
 end

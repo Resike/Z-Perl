@@ -300,6 +300,10 @@ function ZPerl.AuraContainerCreate(self, holderKey, name, groups, lineSize)
 	local cfg
 	-- The buttons of a frame whose classic buttons took right-click (Target's buffs) cancel the player's own buff
 	local cancel = holderKey == "buffHalfFrame" and self.auraCancel or false
+	-- The buttons of a frame that marks stealable buffs (target and focus) get the StealMe ring while its
+	-- buffs.stealAnim is on. Read again on every rebuild, so the option applies without a reload
+	local bconf = self.conf and self.conf.buffs
+	local steal = holderKey == "buffHalfFrame" and self.auraSteal and bconf and bconf.stealAnim and true or false
 	local function addGroup(g)
 		cfg[g.key] = g
 		container:AddAuraGroup(g.key, g.filter, {
@@ -308,7 +312,7 @@ function ZPerl.AuraContainerCreate(self, holderKey, name, groups, lineSize)
 			candidateFilters = g.candidateFilters,
 			initializeFrame = function(button)
 				local cg = cfg[g.key]
-				ZPerl.AuraContainerInitButtonCommon(button, cg, cancel)
+				ZPerl.AuraContainerInitButtonCommon(button, cg, cancel, container.zperlSteal)
 			end,
 		})
 	end
@@ -320,6 +324,7 @@ function ZPerl.AuraContainerCreate(self, holderKey, name, groups, lineSize)
 			return container, holder
 		end
 		cfg = container.zperlAuraCfg
+		container.zperlSteal = steal
 		container:SetFrameLevel(level)
 		container:SetUnit(self.partyid)
 		-- Groups are never removed: those the spec no longer asks for are disabled
@@ -348,7 +353,7 @@ function ZPerl.AuraContainerCreate(self, holderKey, name, groups, lineSize)
 				container:SetAuraGroupMaxFrameCount(g.key, g.maxFrameCount)
 				container:SetAuraGroupLayout(g.key, groupLayout(g))
 				for i = 1, container:GetAuraGroupFrameCount(g.key) do
-					ZPerl.AuraContainerInitButtonCommon(container:GetAuraGroupFrame(g.key, i), g, cancel)
+					ZPerl.AuraContainerInitButtonCommon(container:GetAuraGroupFrame(g.key, i), g, cancel, steal)
 				end
 			end
 		end
@@ -365,6 +370,7 @@ function ZPerl.AuraContainerCreate(self, holderKey, name, groups, lineSize)
 		container = CreateFrame("AuraContainer", name, holder, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
 	end
 	container.zperlAuraCfg = cfg
+	container.zperlSteal = steal
 	container:ClearAllPoints()
 	container:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
 	container:SetFrameLevel(level)
@@ -386,13 +392,101 @@ function ZPerl.HasClassicCooldownCount()
 	return loaded and loaded("ClassicCooldownCount") and true or false
 end
 
--- ZPerl.AuraContainerInitButtonCommon(button, g, cancel)
+-- The StealMe ring's options for AddDispelTypeTexture: shown on stealable buffs only, whatever their
+-- dispel type. The container decides per aura (isStealable may be secret), so the ring's shown state is
+-- Blizzard's. Built on first use: the enums exist only where the native container does.
+local stealOptions
+local function StealOptions()
+	if (not stealOptions) then
+		local asset = {asset = "Interface\\AddOns\\ZPerl\\Images\\StealMe"}
+		local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+		local filters = Enum and Enum.CustomAuraButtonDispelTypeStealableFilter
+		stealOptions = {
+			showWhenHarmful = false,
+			showWhenHelpful = true,
+			showWithoutDispelType = true,
+			stealableFilter = filters and filters.Stealable,
+			style = styles and styles.CustomAsset,
+			customDispelAssetMap = {None = asset, Magic = asset, Curse = asset, Disease = asset, Poison = asset, Enrage = asset},
+		}
+	end
+	return stealOptions
+end
+
+-- The ring spins as it did before the aura container (one turn in 4 seconds, clockwise). An aura button
+-- blocks untrusted OnShow scripts on itself and its children, and while auras are secret it and all it
+-- holds are forbidden to addon code. So the animation is made and started here, at creation, and one
+-- shared driver restarts any that stopped (a hidden region's animation stops) only while auras are
+-- readable: a ring that hides and shows again in combat stands still until combat ends.
+local stealAnims = {}
+local stealDriver
+local stealElapsed = 0
+local function StealDriverOnUpdate(_, elapsed)
+	stealElapsed = stealElapsed + elapsed
+	if (stealElapsed < 0.5) then
+		return
+	end
+	stealElapsed = 0
+	if (not ZPerl.AuraContainerSafeToReconfigure()) then
+		return
+	end
+	for anim in pairs(stealAnims) do
+		if (not anim:IsPlaying()) then
+			anim:Play()
+		end
+	end
+end
+
+local function AddStealRing(button)
+	local carrier = CreateFrame("Frame", nil, button)
+	carrier:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+	carrier:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+	local tex = carrier:CreateTexture(nil, "OVERLAY")
+	tex:SetAllPoints(carrier)
+	tex:SetTexture("Interface\\AddOns\\ZPerl\\Images\\StealMe")
+	tex:Hide()
+	local anim = tex:CreateAnimationGroup()
+	local rot = anim:CreateAnimation("Rotation")
+	rot:SetDuration(4)
+	rot:SetDegrees(-360)
+	rot:SetOrigin("CENTER", 0, 0)
+	anim:SetLooping("REPEAT")
+	anim:Play()
+	stealAnims[anim] = true
+	if (not stealDriver) then
+		stealDriver = CreateFrame("Frame")
+		stealDriver:SetScript("OnUpdate", StealDriverOnUpdate)
+	end
+	button.stealCarrier = carrier
+	button.stealAnim = anim
+	button:AddDispelTypeTexture(tex, StealOptions())
+end
+
+-- The ring cannot be taken back from the container, so turning buffs.stealAnim off hides its carrier
+-- (the container still shows or hides the texture inside it) and stops its animation
+local function SetStealRingShown(button, shown)
+	local anim = button.stealAnim
+	button.stealCarrier:SetShown(shown)
+	if (shown) then
+		stealAnims[anim] = true
+		if (not anim:IsPlaying()) then
+			anim:Play()
+		end
+	else
+		stealAnims[anim] = nil
+		anim:Stop()
+	end
+end
+
+-- ZPerl.AuraContainerInitButtonCommon(button, g, cancel, steal)
 -- g is the group spec of ZPerl.AurasGroups: size, cooldown (swipe) and countdown (duration text).
--- cancel: right-click cancels the aura. Runs again on every reconfigure.
+-- cancel: right-click cancels the aura. steal: the spinning StealMe ring marks stealable buffs (false
+-- hides a ring made earlier).
+-- Runs again on every reconfigure.
 -- An aura button arrives blank: no icon texture, no cooldown. Skip creating them
 -- and it still sizes, lays out and tooltips correctly while drawing nothing at
 -- all. Per-aura detail stays Blizzard's to draw.
-function ZPerl.AuraContainerInitButtonCommon(button, g, cancel)
+function ZPerl.AuraContainerInitButtonCommon(button, g, cancel, steal)
 	if (not button) then
 		return
 	end
@@ -443,12 +537,22 @@ function ZPerl.AuraContainerInitButtonCommon(button, g, cancel)
 		button.countText:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
 		button:SetApplicationCount(button.countText)
 	end
+	if (steal and not button.stealCarrier and button.AddDispelTypeTexture) then
+		AddStealRing(button)
+	end
+	if (button.stealCarrier) then
+		SetStealRingShown(button, steal and true or false)
+	end
 	-- The container moves its buttons to its own level when it is reconfigured: the children follow
 	if (button.cooldown) then
 		button.cooldown:SetFrameLevel(button:GetFrameLevel() + 1)
 	end
+	-- The ring draws over the swipe, the count over the ring
+	if (button.stealCarrier) then
+		button.stealCarrier:SetFrameLevel(button:GetFrameLevel() + 2)
+	end
 	if (button.countCarrier) then
-		button.countCarrier:SetFrameLevel(button:GetFrameLevel() + 2)
+		button.countCarrier:SetFrameLevel(button:GetFrameLevel() + 3)
 	end
 	if (button.cooldown) then
 		if (button.cooldown.SetDrawEdge) then

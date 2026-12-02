@@ -183,6 +183,13 @@ ZPerl.Target.UpdateCombo = UpdateCombo
 
 -- RegisterComboEvents
 local function RegisterComboEvents(self)
+	-- Classic clients' ComboFrame is UIParent's child, only anchored to Blizzard's TargetFrame, and its
+	-- update fades it back in (undoing the alpha above): with TargetFrame hidden it floated where that frame
+	-- was. Z-Perl draws its own points in every mode, so Blizzard's are hidden as its target frame is, in
+	-- every mode (Off included). Not on Forever, where touching ComboFrame taints it (see above)
+	if targetCombo and ComboFrame then
+		ZPerl.BlizzFrameHide(ComboFrame, true)
+	end
 	if not tconf.combo.blizzard and not tconf.combo.enable and not tconf.comboindicator.enable then
 		ZPerl.UnitFrameDisable(ComboEventFrame, "TargetCombo")
 

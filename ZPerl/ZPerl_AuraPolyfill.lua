@@ -13,7 +13,7 @@
 --     GetAuraGroupFrameCount, GetAuraGroupFrame, SetFlowLayoutMaximumLineSize, SetFlowLayoutAxis,
 --     SetFlowLayoutAnchorPoint, SetFlowLayoutGrowthDirection, UpdateAllAuras
 --   button: SetIcon, SetDurationCooldown, SetDurationText, ClearDurationText, SetApplicationCount,
---     SetCancelAuraButtons
+--     SetCancelAuraButtons, AddDispelTypeTexture (stealable auras only)
 -- Such a client has no secret values, so the auras are read directly (C_UnitAuras.GetAuraDataByIndex, else
 -- UnitAura). Groups are filled in layoutIndex order and laid out as one flow: icons along the line from the
 -- anchor point in the growth direction, a new line when the next icon passes the maximum line size, lines
@@ -97,6 +97,12 @@ function Button:SetCancelAuraButtons(buttons)
 	self.zCancel = true
 	self:RegisterForClicks(buttons or "RightButtonUp")
 end
+-- Only the one use Z-Perl makes of it (the StealMe ring): the texture shows on stealable auras, the options
+-- are not read
+function Button:AddDispelTypeTexture(texture)
+	self.zSteal = texture
+	return 1
+end
 
 local function durationText(remaining)
 	if (remaining >= 3600) then
@@ -154,6 +160,9 @@ local function show(b, aura, index, filter)
 	if (b.zCount) then
 		local n = aura.applications
 		b.zCount:SetText((n and n > 1) and n or "")
+	end
+	if (b.zSteal) then
+		b.zSteal:SetShown(aura.isStealable and true or false)
 	end
 	local duration, expiration = aura.duration or 0, aura.expirationTime or 0
 	b.zExpiration = (duration > 0 and expiration > 0) and expiration or nil

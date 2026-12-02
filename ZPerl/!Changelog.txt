@@ -1,3 +1,9 @@
+**8.1.1**
+* Updated for 12.1.7.
+* Target and focus: the spinning ring around the buffs you can steal or purge is back. It went missing in 8.0.0.
+* Target and focus: "Stealable animation" on the Target and Focus pages turns the spinning ring on the buffs you can steal or purge on or off (on by default).
+* Classic: Blizzard's combo points no longer float on their own where Blizzard's target frame used to be. Z-Perl's own combo points (Squares, Bar or Number on the Target page) stay on the target frame.
+
 **8.1.0**
 * Party: the gap between party frames is now set separately for vertical (Top and Bottom anchors) and horizontal (Left and Right anchors) layouts, with "Vertical spacing" and "Horizontal spacing" on the Party page. Horizontal layouts keep their current gap.
 * Tank targets: when anyone in the raid is marked as main tank, only the marked tanks are listed and players who picked the tank role themselves are no longer added. Without any main tank marks, the tank role is still used.

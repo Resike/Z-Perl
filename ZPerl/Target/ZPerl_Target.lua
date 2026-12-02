@@ -144,6 +144,9 @@ function ZPerl.Target.OnLoad(self, partyid)
 	end
 
 	self.auraCancel = true
+	-- The buffs you can steal or purge wear the spinning StealMe ring while buffs.stealAnim is on
+	-- (ZPerl.AuraContainerCreate, ZPerl.AuraContainerInitButtonCommon)
+	self.auraSteal = true
 
 	--ZPerl.SecureUnitButtonOnLoad(self.nameFrame, partyid, nil, TargetFrameDropDown, ZPerl_ShowGenericMenu)		--TargetFrame.menu)
 	--ZPerl.SecureUnitButtonOnLoad(self, partyid, nil, TargetFrameDropDown, ZPerl_ShowGenericMenu)				--TargetFrame.menu)

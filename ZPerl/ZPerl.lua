@@ -5,8 +5,8 @@ local conf
 
 ZPerl.RequestConfig(function(New)
 	conf = New
-end, "$Revision: 120105 $")
-ZPerl.SetModuleRevision("$Revision: 120105 $")
+end, "$Revision: 120107 $")
+ZPerl.SetModuleRevision("$Revision: 120107 $")
 
 local ForeverAPI = ZPerl.ForeverAPI
 ------------------------------------------------------------------------------
