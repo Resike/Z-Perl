@@ -23,7 +23,8 @@ local tonumber = tonumber
 
 local CombatFeedback_Initialize = CombatFeedback_Initialize
 local CombatFeedback_OnUpdate = CombatFeedback_OnUpdate
-local GetPetHappiness = GetPetHappiness
+-- Forever moved it to C_PetInfo, which is what the character pane reads
+local GetPetHappiness = GetPetHappiness or (C_PetInfo and C_PetInfo.GetPetHappiness)
 local InCombatLockdown = InCombatLockdown
 local RegisterAttributeDriver = RegisterAttributeDriver
 local RegisterUnitWatch = RegisterUnitWatch
@@ -227,8 +228,9 @@ end
 ---------------
 -- Happiness --
 ---------------
--- GetPetHappiness is gone, but happiness itself still exists --
--- it is now a power type, Enum.PowerType.Happiness (27). Confirmed on a live
+-- Fallback for when GetPetHappiness (global or C_PetInfo) gives nothing. The real
+-- thresholds are server side and do not match equal thirds, so this is only an
+-- estimate. Happiness is a power type, Enum.PowerType.Happiness (27). Confirmed on a live
 -- hunter pet: 975 of a 1000 maximum while the pet showed as happy. The 1/2/3
 -- level comes from three equal bands, the classic model; adjust HAPPY_BANDS
 -- alone if a reading at content or unhappy ever contradicts it. damagePercentage
@@ -335,8 +337,11 @@ local function SetHappiness(self)
 	local happiness, damagePercentage, loyaltyRate
 	if (GetPetHappiness) then
 		happiness, damagePercentage, loyaltyRate = GetPetHappiness()
+		if (IsSecret(happiness) or IsSecret(damagePercentage) or IsSecret(loyaltyRate)) then
+			happiness, damagePercentage, loyaltyRate = nil, nil, nil
+		end
 	end
-	-- GetPetHappiness can be missing or return nothing; try the power type too
+	-- GetPetHappiness can be missing or return nothing; the power type is a rough fallback
 	if (not happiness) then
 		happiness = HappinessFromPower(self.partyid)
 	end

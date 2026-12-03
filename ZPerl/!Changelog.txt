@@ -1,3 +1,10 @@
+**8.1.2**
+* Player: "Totem bar X" and "Totem bar Y" on the Player page move the totem bar from its spot under the player frame. The class bar offsets still leave it in place.
+* Classic: Blizzard's raid frames show up again after "Show raid frames" is turned off on the Raid page. Z-Perl turned off Blizzard's own "show raid frames" setting and never turned it back on.
+* Forever: the hunter pet happiness icon now matches the one in the character pane. It could stay yellow or red while the pet was happy, however much you fed it.
+* Party: the health bar of an offline party member is grey again. It showed pink, with the red health loss bar showing through.
+* Options window: Escape no longer closes it while the game menu or Blizzard's Settings panel is open. Escape closes those first and the options window stays open.
+
 **8.1.1**
 * Updated for 12.1.7.
 * Target and focus: the spinning ring around the buffs you can steal or purge is back. It went missing in 8.0.0.

@@ -368,16 +368,39 @@ end
 -- Event Handler --
 -------------------
 
--- Blizzard raid profiles are CVars here; raidOptionIsShown drives the manager's IsShown.
-local function HideRaidManagerCVar()
-	SetCVar("raidOptionIsShown", "0")
+-- Blizzard raid profiles are CVars here; raidOptionIsShown drives the manager's IsShown. It is a saved
+-- client setting, so its value from before Z-Perl turned it off is kept in ZPerlDB.raidOptionCVar and put
+-- back once the raid frames are off. Before 8.1.2 the old value was not kept: ZPerlDB.raidOptionKept marks
+-- the first login since, when a "0" with the raid frames off is taken as Z-Perl's own and put back to "1".
+local function RaidManagerCVar()
+	if (not ZPerlDB) then
+		return
+	end
+	if (not ZPerlDB.raidOptionKept) then
+		ZPerlDB.raidOptionKept = true
+		if (not rconf.enable and not ZPerlDB.raidOptionCVar and GetCVar("raidOptionIsShown") == "0") then
+			ZPerlDB.raidOptionCVar = "1"
+		end
+	end
+	if (not rconf.enable) then
+		if (ZPerlDB.raidOptionCVar) then
+			ZPerl.Pcall(SetCVar, "raidOptionIsShown", ZPerlDB.raidOptionCVar)
+			ZPerlDB.raidOptionCVar = nil
+		end
+		return
+	end
+	local shown = GetCVar("raidOptionIsShown")
+	if (shown and shown ~= "0") then
+		ZPerlDB.raidOptionCVar = shown
+		ZPerl.Pcall(SetCVar, "raidOptionIsShown", "0")
+	end
 end
 
 local function HideDefaultRaidFrames()
+	ZPerl.AfterCombat(RaidManagerCVar)
 	if not rconf.enable then
 		return
 	end
-	ZPerl.AfterCombat(HideRaidManagerCVar)
 	ZPerl.BlizzFrameDisable(CompactRaidFrameManager)
 	ZPerl.BlizzFrameDisable(CompactRaidFrameContainer)
 end

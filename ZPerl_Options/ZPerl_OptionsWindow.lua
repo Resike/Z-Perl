@@ -411,7 +411,36 @@ function O.Create()
 	gradient:SetPoint("TOPLEFT", 3, -3)
 	gradient:SetPoint("BOTTOMRIGHT", -3, 3)
 	gradient:SetGradient("VERTICAL", CreateColor(0.1, 0.1, 0.1, 0), CreateColor(0.25, 0.25, 0.25, 1))
-	tinsert(UISpecialFrames, "ZPerl_OptionsWindow")
+	-- Escape closes the window, except while Blizzard's SettingsPanel or GameMenuFrame is shown: then Escape is left to
+	-- them alone
+	local escapeBlockers = {}
+	for _, name in ipairs({"SettingsPanel", "GameMenuFrame"}) do
+		if _G[name] then
+			tinsert(escapeBlockers, _G[name])
+		end
+	end
+	local function setEscapeCloses()
+		local enable = true
+		for _, frame in ipairs(escapeBlockers) do
+			if frame:IsShown() then
+				enable = false
+				break
+			end
+		end
+		tDeleteItem(UISpecialFrames, "ZPerl_OptionsWindow")
+		if enable then
+			tinsert(UISpecialFrames, "ZPerl_OptionsWindow")
+		end
+	end
+	for _, frame in ipairs(escapeBlockers) do
+		frame:HookScript("OnShow", setEscapeCloses)
+		-- Deferred a frame: closing the SettingsPanel with Escape runs ToggleGameMenu again in the same key press (back
+		-- to the game menu), which would close the window too if it were already back in UISpecialFrames
+		frame:HookScript("OnHide", function()
+			C_Timer.After(0, setEscapeCloses)
+		end)
+	end
+	setEscapeCloses()
 
 	local s = saved()
 	win:SetScale(math.min(MAXSCALE, math.max(MINSCALE, s.scale or 1)))

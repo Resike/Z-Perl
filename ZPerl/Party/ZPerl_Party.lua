@@ -743,8 +743,8 @@ local function UpdateClass(self)
 	local partyid = self.partyid
 	if (UnitIsPlayer(partyid)) then
 		local _, class = UnitClass(partyid)
-		local l, r, t, b = ZPerl.ClassPos(class)
-		self.classFrame.tex:SetTexCoord(l, r, t, b)
+		local left, right, top, bottom = ZPerl.ClassPos(class)
+		self.classFrame.tex:SetTexCoord(left, right, top, bottom)
 	end
 
 	if (pconf.classIcon) then

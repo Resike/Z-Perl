@@ -339,10 +339,11 @@ local function HealthLossBar(bar)
 end
 
 -- ZPerl.HealthLoss(bar, unit, hp, hpMax, off): the health loss of a health bar just set to hp of hpMax;
--- off when the bar does not show the health (the inverse option)
+-- off when the bar does not show the health (the inverse option). Off for an offline unit too: its frame is faded,
+-- and the frame's alpha applies to each bar on its own, so the red bar resting under the grey fill tints it pink.
 function ZPerl.HealthLoss(bar, unit, hp, hpMax, off)
 	local loss = bar.healthLoss
-	if (off or not conf.bar.healthLoss) then
+	if (off or not conf.bar.healthLoss or not ZPerl.SafeBool(UnitIsConnected(unit), true)) then
 		if (loss) then
 			loss.lastValue = nil
 			StopLoss(loss)

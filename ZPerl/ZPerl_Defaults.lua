@@ -336,6 +336,8 @@ local function PlayerConfigDefault(default)
 		classBarPos		= "BOTTOM",		-- retail: "BOTTOM" under the stats frame, "TOP" on top of the name frame
 		classBarX		= 0,			-- retail: class bar offset from that spot, in pixels
 		classBarY		= 0,
+		totemsX			= 0,			-- Totem bar offset from its spot under the frame, in pixels
+		totemsY			= 0,
 		classBarTooltip	= false,		-- retail: the class bar's tooltip
 		classBarMirror	= false,		-- retail: the class bar flipped left to right
 		classBarMirrorV	= false,		-- retail: the class bar flipped top to bottom

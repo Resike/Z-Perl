@@ -38,6 +38,7 @@ local UnitClass = UnitClass
 local UnitFactionGroup = UnitFactionGroup
 local UnitGUID = UnitGUID
 local UnitHealthPercent = UnitHealthPercent
+local UnitIsConnected = UnitIsConnected
 local UnitIsEnemy = UnitIsEnemy
 local UnitIsFriend = UnitIsFriend
 local UnitIsPlayer = UnitIsPlayer
@@ -284,6 +285,14 @@ function ZPerl.ColorHealthBar(self, partyid)
 		partyid = self.partyid
 	end
 	local bar = self.statsFrame.healthBar
+	-- An offline unit is grey (as StatsFrameSetGrey and Blizzard's frames): its class and health colors are stale
+	if (not ZPerl.SafeBool(UnitIsConnected(partyid), true)) then
+		bar:SetStatusBarColor(0.5, 0.5, 0.5, 1)
+		if (bar.bg) then
+			bar.bg:SetVertexColor(0.5, 0.5, 0.5, 0.5)
+		end
+		return
+	end
 	if (conf.color.classbar) then
 		local class = ZPerl.UnitClassToken(partyid)
 		if (not class and C_ClassColor and C_ClassColor.GetClassColor and ZPerl.SafeBool(UnitIsPlayer(partyid), false)) then

@@ -113,6 +113,7 @@ local function UpdateCombo(self)
 		if showForeverCombo and hostile and not dead then
 			local visiblePoints = 5
 			if CanAccess(maxComboPoints) then
+				---@diagnostic disable-next-line: secret-argument
 				visiblePoints = max(1, min(7, maxComboPoints))
 			end
 			for i, point in ipairs(self.foreverCombo.points) do

@@ -94,6 +94,11 @@ if ZPerl.IsRetail or ZPerl.IsMists then
 	slider("player.player.classbarx", "Class bar X", "Move the class resource bar sideways from its position, in pixels.", {path = "player.classBarX", needs = "player.classBar", min = -300, max = 300, step = 1})
 	slider("player.player.classbary", "Class bar Y", "Move the class resource bar up (or down, below 0) from its position, in pixels.", {path = "player.classBarY", needs = "player.classBar", min = -300, max = 300, step = 1})
 end
+-- The Classics with a totem bar move it under the frame too (class bar on by default, its check not shown)
+if TotemFrame then
+	slider("player.player.totemsx", "Totem bar X", "Move the totem bar sideways from its position under the player frame, in pixels.", {path = "player.totemsX", needs = "player.classBar", min = -300, max = 300, step = 1})
+	slider("player.player.totemsy", "Totem bar Y", "Move the totem bar up (or down, below 0) from its position under the player frame, in pixels.", {path = "player.totemsY", needs = "player.classBar", min = -300, max = 300, step = 1})
+end
 if not ZPerl.IsRetail and not ZPerl.IsMists then
 	check("player.player.energyticker", "Energy ticker", "Show a spark on the energy bar that sweeps it once per 2-second energy tick, so you can see when the next energy arrives (rogues, Cat Form).", {path = "player.energyTicker"})
 end

@@ -61,7 +61,6 @@ local UnitIsPVPFreeForAll = UnitIsPVPFreeForAll
 local UnitIsUnit = UnitIsUnit
 local UnitLevel = UnitLevel
 local UnitOnTaxi = UnitOnTaxi
-local UnitPowerType = UnitPowerType
 local UnitXP = UnitXP
 local UnitXPMax = UnitXPMax
 
@@ -322,8 +321,8 @@ local function UpdateClass(self)
 		ZPerl.Player.playerClass = class
 	end
 	playerName = ZPerl.UnitFullName(self.partyid)
-	local l, r, t, b = ZPerl.ClassPos(ZPerl.Player.playerClass)
-	self.classFrame.tex:SetTexCoord(l, r, t, b)
+	local left, right, top, bottom = ZPerl.ClassPos(ZPerl.Player.playerClass)
+	self.classFrame.tex:SetTexCoord(left, right, top, bottom)
 
 	if (pconf.classIcon) then
 		self.classFrame:Show()

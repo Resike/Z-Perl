@@ -477,9 +477,10 @@ local function TotemAnchor(self)
 	if (wanted) then
 		totems:SetParent(self.classBar)
 		-- Under the frame, below the class bar's default spot when that is under the frame too; anchored to the
-		-- frame, not the bar, so the class bar's X / Y offsets leave the totems where they are
+		-- frame, not the bar, so the class bar's X / Y offsets leave the totems where they are. Moved by
+		-- player.totemsX / totemsY
 		local below = (pconf.classBarPos ~= "TOP") and self.classBar:GetHeight() or 0
-		totems:SetPoint("TOP", self.statsFrame, "BOTTOM", 0, 2 - below)
+		totems:SetPoint("TOP", self.statsFrame, "BOTTOM", pconf.totemsX or 0, 2 - below + (pconf.totemsY or 0))
 	else
 		-- Blizzard's container takes it back the next time it shows
 		totems:SetParent(PlayerBottomManagedFrameContainer or PlayerFrameBottomManagedFramesContainer or PlayerFrame)

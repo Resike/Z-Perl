@@ -27,7 +27,6 @@ local tinsert = tinsert
 local tonumber = tonumber
 local tremove = tremove
 local type = type
-local unpack = unpack
 
 local C_ChatInfo = C_ChatInfo
 local C_Container = C_Container
@@ -60,7 +59,6 @@ local UnitIsConnected = UnitIsConnected
 local UnitIsGroupAssistant = UnitIsGroupAssistant
 local UnitName = UnitName
 
-local CLASS_BUTTONS = CLASS_BUTTONS
 local DURABILITY_TEMPLATE = DURABILITY_TEMPLATE
 local HIGHLIGHT_FONT_COLOR = HIGHLIGHT_FONT_COLOR
 local NONE = NONE
@@ -133,17 +131,6 @@ if (not ZPerl.ColorTable) then
 			return format("|c00%02X%02X%02X", 255 * c.r, 255 * c.g, 255 * c.b)
 		end
 	})
-end
-
-if (not ZPerl.ClassPos) then
-	local ClassPos = CLASS_BUTTONS
-	function ZPerl.ClassPos(class)
-		local b = ClassPos[class] -- Now using the Blizzard supplied from FrameXML/WorldStateFrame.lua
-		if (b) then
-			return unpack(b)
-		end
-		return 0.25, 0.5, 0.5, 0.75
-	end
 end
 
 -- ZPerl.RaidAdmin.CheckSetup
@@ -1086,8 +1073,8 @@ function ZPerl.RaidAdmin.CheckUpdatePlayerList()
 			nameFrame:SetTextColor(color.r, color.g, color.b)
 
 			if (v.class) then
-				local r, l, t, b = ZPerl.ClassPos(v.class)
-				iconFrame:SetTexCoord(r, l, t, b)
+				local left, right, top, bottom = ZPerl.ClassPos(v.class)
+				iconFrame:SetTexCoord(left, right, top, bottom)
 				iconFrame:Show()
 			else
 				iconFrame:Hide()

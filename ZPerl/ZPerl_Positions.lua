@@ -201,11 +201,11 @@ local function snapFrame(frame)
 	local name = frame.GetName and frame:GetName()
 	if (name == "ZPerl_MinimapButton_Frame") then return false end
 	-- The grid is in UIParent units, drawn from UIParent's top-left.
-	local l, t = ZPerl.FramePointUI(frame)
-	local top = UIParent:GetTop()
-	if (not l or not top) then return false end
-	local x = math.floor(l / GRID_SIZE + 0.5) * GRID_SIZE
-	local y = top - math.floor((top - t) / GRID_SIZE + 0.5) * GRID_SIZE
+	local left, top = ZPerl.FramePointUI(frame)
+	local uiTop = UIParent:GetTop()
+	if (not left or not uiTop) then return false end
+	local x = math.floor(left / GRID_SIZE + 0.5) * GRID_SIZE
+	local y = uiTop - math.floor((uiTop - top) / GRID_SIZE + 0.5) * GRID_SIZE
 	return pcall(ZPerl.SetPointUI, frame, x, y)
 end
 
@@ -361,18 +361,18 @@ end
 function ZPerl.SavePosition(self)
 	local name = self:GetName()
 	if (name) then
-		local l, t = ZPerl.FramePointUI(self)
+		local left, top = ZPerl.FramePointUI(self)
 		local h = self:IsResizable() and self:GetHeight()
 		local w = self:IsResizable() and self:GetWidth()
 
 		local table = ZPerl.GetSavePositionTable(true)
 		if (table) then
-			if (t and l) then
+			if (top and left) then
 				if (not table[name]) then
 					table[name] = {}
 				end
-				table[name].top = t
-				table[name].left = l
+				table[name].top = top
+				table[name].left = left
 				table[name].height = h
 				table[name].width = w
 			else

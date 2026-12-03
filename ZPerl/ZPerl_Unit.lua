@@ -772,12 +772,12 @@ local function dragStop(h)
 	end
 	stopDrag(h)
 	local frame, kind = h.auraFrame, h.auraKind
-	local l, b = h:GetLeft(), h:GetBottom()
+	local left, bottom = h:GetLeft(), h:GetBottom()
 	local o = frame.conf[kind]
-	if (l and b) then
+	if (left and bottom) then
 		-- The Settings sliders' range
-		o.x = max(-300, min(300, (o.x or 0) + floor(l - from[1] + 0.5)))
-		o.y = max(-300, min(300, (o.y or 0) + floor(b - from[2] + 0.5)))
+		o.x = max(-300, min(300, (o.x or 0) + floor(left - from[1] + 0.5)))
+		o.y = max(-300, min(300, (o.y or 0) + floor(bottom - from[2] + 0.5)))
 	end
 	-- Frames share a conf (party members, party pets): every one of them moves
 	for _, other in ipairs(handled) do

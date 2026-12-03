@@ -478,8 +478,8 @@ local function UpdateType(self)
 				ZPerl.SafeSetWidthFromText(self.bossFrame, self.bossFrame.text, 10, 70)
 			else
 				if (SafeBool(UnitIsPlayer(partyid), false) or not SafeBool(UnitPlayerControlled(partyid), false)) then
-					local l, r, t, b = ZPerl.ClassPos(LocalClass)
-					self.typeFramePlayer.classTexture:SetTexCoord(l, r, t, b)
+					local left, right, top, bottom = ZPerl.ClassPos(LocalClass)
+					self.typeFramePlayer.classTexture:SetTexCoord(left, right, top, bottom)
 					self.typeFramePlayer:Show()
 				end
 			end
