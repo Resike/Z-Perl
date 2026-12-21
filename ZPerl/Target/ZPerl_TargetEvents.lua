@@ -169,7 +169,7 @@ function Events:UNIT_AURA()
 		return
 	end
 
-	if (self.conf.highlightDebuffs.enable) then
+	if (self.conf.highlightDebuffs.enable and not ZPerl.AurasSecret()) then
 		ZPerl.Target.CheckDebuffs(self)
 	end
 end
@@ -180,6 +180,9 @@ function Events:UNIT_FACTION()
 	-- The containers' order follows hostility
 	ZPerl.AurasRebuild(self)
 	ZPerl.AurasUpdate(self)
+	if (self.conf.highlightDebuffs.enable) then
+		ZPerl.Target.CheckDebuffs(self)
+	end
 end
 
 -- PLAYER_FLAGS_CHANGED

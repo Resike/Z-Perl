@@ -913,57 +913,213 @@ local curseEdge = "Interface\\AddOns\\ZPerl\\Images\\ZPerl_Curse"
 -- SetBackdrop rebuilds the border and background textures, so it runs only when the edge definition
 -- changed since the last call for that frame. Colors are cheap and other code changes them, so
 -- they are set on every call.
-local function setFlashBackdrop(f)
+local function setFlashBackdrop(f, edgeFile)
 	local d = bgDef
+	edgeFile = edgeFile or d.edgeFile
 	local inset = d.insets.left
-	if f.xpBdEdge ~= d.edgeFile or f.xpBdSize ~= d.edgeSize or f.xpBdInset ~= inset then
-		f.xpBdEdge, f.xpBdSize, f.xpBdInset = d.edgeFile, d.edgeSize, inset
+	if f.xpBdEdge ~= edgeFile or f.xpBdSize ~= d.edgeSize or f.xpBdInset ~= inset then
+		f.xpBdEdge, f.xpBdSize, f.xpBdInset = edgeFile, d.edgeSize, inset
 		-- A copy: the frame keeps the table it is given, and bgDef changes on every call
-		f:SetBackdrop({bgFile = d.bgFile, edgeFile = d.edgeFile, tile = d.tile, tileSize = d.tileSize,
+		f:SetBackdrop({bgFile = d.bgFile, edgeFile = edgeFile, tile = d.tile, tileSize = d.tileSize,
 			edgeSize = d.edgeSize, insets = {left = inset, right = d.insets.right, top = d.insets.top, bottom = d.insets.bottom}})
 	end
 end
 
--- ZPerl.CheckDebuffs
---local Curses = setmetatable({ }, {__mode = "k"})	-- 2.2.6 - Now re-using static table to save garbage memory creation
-local Curses = { }
-local debuffColors = { } -- Debuff type -> {r, g, b, a = 1}, copied from DebuffTypeColor
-function ZPerl.CheckDebuffs(self, unit, resetBorders)
-	if not self.FlashFrames then
-		return
+-- Each slot matches one type. Ask the same class rule as the readable scan which
+-- type wins, then remove it and repeat. Higher sublevels draw over lower ones.
+local dispelTypes = {"Magic", "Curse", "Poison", "Disease"}
+local dispelPriority
+local function getDispelPriority()
+	if (not dispelPriority) then
+		local remaining = {Magic = "Magic", Curse = "Curse", Poison = "Poison", Disease = "Disease"}
+		dispelPriority = {}
+		for level = #dispelTypes, 1, -1 do
+			-- With Only curable on, RAID decides eligibility. Keep a fallback order
+			-- for dispels the client knows about that the class table doesn't.
+			local kind = getShow(remaining) or remaining.Magic or remaining.Curse or remaining.Poison or remaining.Disease
+			dispelPriority[kind] = level
+			remaining[kind] = nil
+		end
 	end
+	return dispelPriority
+end
 
-	local high = conf.highlightDebuffs.enable or (self == ZPerl_Target and conf.target.highlightDebuffs.enable) or (self == ZPerl_Focus and conf.focus.highlightDebuffs.enable)
+local edges = {"TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+	"TopEdge", "BottomEdge", "LeftEdge", "RightEdge"}
 
-	if resetBorders or not high or not getShow then
-		-- Reset the frame edges back to normal in case they changed options while debuffed.
-		self.forcedColor = nil
-		bgDef.edgeFile = self.edgeFile or normalEdge
-		bgDef.edgeSize = self.edgeSize or 16
-		bgDef.insets.left = self.edgeInsets or 3
-		bgDef.insets.top = self.edgeInsets or 3
-		bgDef.insets.right = self.edgeInsets or 3
-		bgDef.insets.bottom = self.edgeInsets or 3
-		--for i, f in pairs(self.FlashFrames) do
-		for i = 1, #self.FlashFrames do
-			local f = self.FlashFrames[i]
-			setFlashBackdrop(f)
-			f:SetBackdropColor(conf.color.frame.r, conf.color.frame.g, conf.color.frame.b, conf.color.frame.a)
-			f:SetBackdropBorderColor(conf.color.border.r, conf.color.border.g, conf.color.border.b, conf.color.border.a)
+local function styleHighlightSlot(self, panel, button, kind)
+	local options = conf.highlightDebuffs
+	local level = getDispelPriority()[kind]
+	local color = DebuffTypeColor[kind]
+	local border = options.border and color or conf.color.border
+	local background = options.frame and not (panel == self.nameFrame and self.conf.reactionHighlight)
+	-- The target level panel moves up over elite portraits and back down on the
+	-- next target. Keep a fixed slot below its text in either position.
+	local base = panel == self.levelFrame and panel.outOfPlace and self.portraitFrame or panel
+	button:SetFrameLevel(base:GetFrameLevel())
+	setFlashBackdrop(button, options.frame and curseEdge or self.edgeFile or normalEdge)
+	button:SetBackdropColor(color.r, color.g, color.b, background and 1 or 0)
+	button:SetBackdropBorderColor(border.r, border.g, border.b, options.border and 1 or border.a)
+	button.Center:SetDrawLayer("BACKGROUND", level)
+	for _, edge in ipairs(edges) do
+		button[edge]:SetDrawLayer("BORDER", level)
+	end
+end
+
+-- Highlight slots share one query, independent of icon visibility and filters.
+-- Blizzard shows and hides each button. No aura values enter the combat flash.
+local function createDebuffHighlight(self, unit, filter)
+	local container = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate,DisableUntrustedLayoutScriptsTemplate")
+	container:Hide()
+	container:SetSize(1, 1)
+	container:SetPoint("TOPLEFT")
+	container:SetUnit(unit)
+	container.filter = filter
+	container.panels = {}
+	for i, panel in ipairs(self.FlashFrames) do
+		local buttons = {}
+		for _, kind in ipairs(dispelTypes) do
+			container:AddAuraSlot(kind..i, filter, {
+				candidateFilters = {includeDispelTypes = {[kind] = true}},
+				initializeFrame = function(button)
+					button:Hide()
+					button:EnableMouse(false)
+					button:SetAllPoints(panel)
+					-- Aura buttons forbid addon scripts. Mix in the backdrop methods
+					-- and follow size changes on the original panel instead.
+					Mixin(button, BackdropTemplateMixin)
+					styleHighlightSlot(self, panel, button, kind)
+					buttons[kind] = button
+				end,
+			})
+		end
+		panel:HookScript("OnSizeChanged", function()
+			if (ZPerl.AuraContainerSafeToReconfigure()) then
+				for _, button in pairs(buttons) do
+					button:SetupTextureCoordinates()
+				end
+			end
+		end)
+		-- Anchoring to a panel does not inherit its visibility.
+		local wasShown = true -- New slots start enabled.
+		local function syncPanel()
+			local shown = panel:IsShown()
+			if (shown ~= wasShown) then
+				for _, kind in ipairs(dispelTypes) do
+					container:SetAuraSlotEnabled(kind..i, shown)
+				end
+				wasShown = shown
+			end
+		end
+		panel:HookScript("OnShow", syncPanel)
+		panel:HookScript("OnHide", syncPanel)
+		container.panels[i] = {buttons = buttons, sync = syncPanel}
+	end
+	self.debuffHighlight = container
+	return container
+end
+
+local function updateDebuffHighlight(self, unit, enabled, secret)
+	local container = self.debuffHighlight
+	if (not unit or (not enabled and (secret or not container))) then
+		if (container) then
+			container:Hide()
 		end
 		return
 	end
-
-	if not unit then
-		unit = self:GetAttribute("unit")
-		if not unit then
+	local options = conf.highlightDebuffs
+	local filter = options.class and "HARMFUL|RAID" or "HARMFUL"
+	if (not container) then
+		if (not UnitExists(unit) or not ZPerl.HasAuraContainerNow() or ZPerl.AuraStandIn) then
+			return
+		end
+		container = createDebuffHighlight(self, unit, filter)
+	elseif (container:GetUnit() ~= unit) then
+		container:Hide()
+		if (not ZPerl.Pcall(container.SetUnit, container, unit)) then
 			return
 		end
 	end
+	if (container.filter ~= filter) then
+		for i = 1, #container.panels do
+			for _, kind in ipairs(dispelTypes) do
+				container:SetAuraSlotFilterString(kind..i, filter)
+			end
+		end
+		container.filter = filter
+	end
+	if (secret) then
+		-- Panel options can change while the whole unit is hidden, without OnHide.
+		for _, panel in ipairs(container.panels) do
+			panel.sync()
+		end
+		container:Show()
+		-- A new target or pet can reuse the same token without a UNIT_AURA.
+		container:UpdateAllAuras()
+	else
+		if (container:IsShown()) then
+			container:Hide()
+		end
+		local border = conf.color.border
+		if (container.priority ~= getDispelPriority() or container.background ~= options.frame
+			or container.border ~= options.border or container.reaction ~= self.conf.reactionHighlight
+			or container.r ~= border.r or container.g ~= border.g or container.b ~= border.b or container.a ~= border.a) then
+			for i, panel in ipairs(container.panels) do
+				for kind, button in pairs(panel.buttons) do
+					styleHighlightSlot(self, self.FlashFrames[i], button, kind)
+				end
+			end
+			container.priority = dispelPriority
+			container.background, container.border, container.reaction = options.frame, options.border, self.conf.reactionHighlight
+			container.r, container.g, container.b, container.a = border.r, border.g, border.b, border.a
+		end
+	end
+end
 
+-- The restriction may change after the event, without a UNIT_AURA (including when combat
+-- ends but an encounter continues). Switch renderers once the client reports the new state.
+if (ForeverAPI.auraSecrecy) then
+	local lastSecret, pending
+	local function refreshHighlights()
+		pending = nil
+		local secret = ZPerl.AurasSecret()
+		if (not conf or not getShow or secret == lastSecret) then
+			return
+		end
+		lastSecret = secret
+		for frame in pairs(ZPerl.UnitFrames) do
+			if (frame.FlashFrames and frame.conf and frame.conf ~= conf.raid and frame.partyid and UnitExists(frame.partyid)) then
+				if (frame == ZPerl_Target or frame == ZPerl_Focus) then
+					ZPerl.Target.CheckDebuffs(frame)
+				elseif (conf.highlightDebuffs.enable or frame.debuffHighlight) then
+					ZPerl.CheckDebuffs(frame, frame.partyid)
+				end
+			end
+		end
+	end
+	local function restrictionChanged()
+		if (not pending) then
+			pending = true
+			C_Timer.After(0, refreshHighlights)
+		end
+	end
+	ZPerl.On("SPELLS_CHANGED", function()
+		dispelPriority = nil
+		lastSecret = nil
+		restrictionChanged()
+	end)
+	ZPerl.On("PLAYER_ENTERING_WORLD", restrictionChanged)
+	ZPerl.On("ADDON_RESTRICTION_STATE_CHANGED", restrictionChanged)
+	ZPerl.On("PLAYER_REGEN_DISABLED", restrictionChanged)
+	ZPerl.On("PLAYER_REGEN_ENABLED", restrictionChanged)
+end
+
+-- Spell name exclusions are available only while the auras are readable.
+local Curses = { }
+local debuffColors = { } -- Debuff type -> {r, g, b, a = 1}, copied from DebuffTypeColor
+local function readableDebuffType(unit)
 	Curses.Magic, Curses.Curse, Curses.Poison, Curses.Disease = nil, nil, nil, nil
 
-	local show
 	local debuffCount = 0
 	local _, unitClass = UnitClass(unit)
 	if (not CanAccess(unitClass)) then
@@ -974,12 +1130,12 @@ function ZPerl.CheckDebuffs(self, unit, resetBorders)
 		local name, dispelName
 		local _
 		name, _, _, dispelName = ZPerl.UnitAuraByIndex(unit, i, "HARMFUL")
-		if not name then
+		if name == nil then
 			break
 		end
 
 		-- Secret aura names/types cannot be looked up, skip them
-		if dispelName and CanAccess(dispelName) and CanAccess(name) then
+		if CanAccess(dispelName) and dispelName and CanAccess(name) then
 			local exclude = ArcaneExclusions[name]
 			---@diagnostic disable-next-line: secret-table-key
 			if not exclude or (type(exclude) == "table" and not exclude[unitClass]) then
@@ -990,10 +1146,20 @@ function ZPerl.CheckDebuffs(self, unit, resetBorders)
 	end
 
 	if debuffCount > 0 then
-		-- 2.2.6 - Very (very very) slight speed optimazation by having a function per class which is set at startup
-		show = getShow(Curses)
+		return getShow(Curses)
+	end
+end
+
+function ZPerl.CheckDebuffs(self, unit, resetBorders)
+	if not self.FlashFrames then
+		return
 	end
 
+	unit = unit or self:GetAttribute("unit")
+	local options = conf.highlightDebuffs
+	local enabled = not resetBorders and (self.conf and self.conf.highlightDebuffs or options).enable and (options.frame or options.border)
+	local secret = ZPerl.AurasSecret()
+	local show = enabled and unit and getShow and not secret and readableDebuffType(unit)
 	local color, borderColor
 	if show then
 		-- Z-Perl's own copy with an alpha: Blizzard's DebuffTypeColor is not written to
@@ -1038,5 +1204,8 @@ function ZPerl.CheckDebuffs(self, unit, resetBorders)
 		setFlashBackdrop(f)
 		f:SetBackdropColor(color.r, color.g, color.b, color.a)
 		f:SetBackdropBorderColor(borderColor.r, borderColor.g, borderColor.b, borderColor.a)
+	end
+	if (getShow and ForeverAPI.auraSecrecy and not ZPerl.AuraStandIn and self.conf and self.conf ~= conf.raid) then
+		updateDebuffHighlight(self, unit, enabled, secret)
 	end
 end

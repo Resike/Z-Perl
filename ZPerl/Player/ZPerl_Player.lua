@@ -786,9 +786,8 @@ end
 
 -- UpdateBuffs: what the player frame does besides drawing the auras (the aura element,
 -- enabled by ZPerl_PlayerBuffs, does that)
-local function UpdateBuffs(self)
-	-- TODO: create a highlight handler for the player too
-	if (conf.highlightDebuffs.enable) then
+local function UpdateBuffs(self, full)
+	if (full and self.debuffHighlight) or (conf.highlightDebuffs.enable and (full or not ZPerl.AurasSecret())) then
 		ZPerl.CheckDebuffs(self, self.partyid)
 	end
 
@@ -821,7 +820,7 @@ function ZPerl.Player.UpdateDisplay(self)
 	UpdateRaidTarget(self)
 	UpdateMana(self)
 	UpdateHealth(self)
-	UpdateBuffs(self)
+	UpdateBuffs(self, true)
 	if (self.playerBuffsOn) then
 		ZPerl.AurasUpdate(self)
 	end
