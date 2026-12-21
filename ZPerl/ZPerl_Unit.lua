@@ -1233,6 +1233,16 @@ function ZPerl.AurasUpdate(frame)
 	showContainer(frame, debuffContainer, unit, debuffs)
 end
 
+-- Crossing the client's visibility boundary can leave cached icons behind while
+-- tooltips already use the new aura data. This is independent of spell range.
+function ZPerl.AurasCheckVisibility(frame, unit)
+	local visible = ZPerl.SafeBool(UnitIsVisible(unit), frame.auraUnitVisible)
+	if (visible ~= frame.auraUnitVisible) then
+		frame.auraUnitVisible = visible
+		ZPerl.AurasUpdate(frame)
+	end
+end
+
 -- Aura secrecy can flip after the combat event has been dispatched: run again one tick later.
 local function updateAurasInCombatChange(frame)
 	ZPerl.AurasUpdate(frame)

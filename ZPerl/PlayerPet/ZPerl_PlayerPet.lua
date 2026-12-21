@@ -493,7 +493,7 @@ end
 
 -- UNIT_AURA
 function Events:UNIT_AURA()
-	if UnitExists(self.partyid) then
+	if UnitExists(self.partyid) and not ZPerl.AurasSecret() then
 		ZPerl.CheckDebuffs(self, self.partyid)
 	end
 end

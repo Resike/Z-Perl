@@ -480,7 +480,9 @@ end
 
 -- UNIT_AURA
 function Events:UNIT_AURA()
-	ZPerl.CheckDebuffs(self, self.partyid)
+	if (not ZPerl.AurasSecret()) then
+		ZPerl.CheckDebuffs(self, self.partyid)
+	end
 end
 
 function Events:UNIT_HEAL_PREDICTION(unit)

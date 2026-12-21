@@ -322,14 +322,19 @@ end
 
 -- CheckDebuffs
 local function CheckDebuffs(self)
-	if (self.conf.highlightDebuffs.enable) then
+	if (self.conf.highlightDebuffs.enable or self.debuffHighlight) then
 		local who = self.conf.highlightDebuffs.who
-		-- nil while UnitCanAssist is secret: then only "everyone" (1) checks
-		local assist = (who == 2 or who == 3) and ZPerl.SafeBool(UnitCanAssist("player", self.partyid), nil)
-		if (who == 1 or (who == 2 and assist == true) or (who == 3 and assist == false)) then
+		local assist = (who == 2 or who == 3) and UnitCanAssist("player", self.partyid)
+		if (ZPerl.AurasSecret() and ZPerl.IsSecret(assist)) then
+			-- Let the client apply the friendly/enemy choice without testing a secret boolean.
 			ZPerl.CheckDebuffs(self, self.partyid)
+			ZPerl.SetAlphaFromBoolean(self.debuffHighlight, assist, who == 2 and 1 or 0, who == 3 and 1 or 0)
 		else
-			ZPerl.CheckDebuffs(self, self.partyid, true)
+			local matches = who == 1 or (CanAccess(assist) and ((who == 2 and assist) or (who == 3 and not assist)))
+			ZPerl.CheckDebuffs(self, self.partyid, not matches)
+			if (self.debuffHighlight) then
+				self.debuffHighlight:SetAlpha(1)
+			end
 		end
 	end
 
@@ -387,9 +392,10 @@ function ZPerl.Target.UpdateDisplay(self)
 	-- fallback's friend/enemy half-assignment needs to change; rebuild here (a
 	-- no-op on clients without it, deferred while secret) rather than on every
 	-- UNIT_AURA.
+	self.auraUnitVisible = ZPerl.SafeBool(UnitIsVisible(partyid))
 	ZPerl.AurasRebuild(self)
 	ZPerl.AurasUpdate(self)
-	if (self.conf.highlightDebuffs.enable) then
+	if (self.conf.highlightDebuffs.enable or self.debuffHighlight) then
 		CheckDebuffs(self)
 	end
 
@@ -419,6 +425,7 @@ local function PollRangeOne(self)
 	do
 		local partyid = self and self.partyid
 		if (partyid and self:IsVisible()) then
+			ZPerl.AurasCheckVisibility(self, partyid)
 			if self.conf.range30yard then
 				ZPerl.Target.UpdateRange(self)
 			end

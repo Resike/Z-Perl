@@ -53,6 +53,7 @@ local SafeBool = ZPerl.SafeBool
 -- empowered cast, timed by its own duration object (stages and hold at max included).
 local function SetSecretTimes(self, channeling, empowered)
 	self.startTime, self.maxValue, self.endTime = nil, nil, nil
+	self.castCheckElapsed = 0
 	self.timerDuration, self.unknownTime = nil, nil
 
 	local durationObject
@@ -307,6 +308,16 @@ local function overrideToggle(value)
 	end
 end
 
+local function ClearInactiveCast(self)
+	self.casting, self.channeling, self.empowered, self.castID = nil, nil, nil, nil
+	ClearSecretTimes(self)
+	ClearStages(self)
+	self:Hide()
+	self.castTimeText:Hide()
+	self.barParentName:SetAlpha(conf.transparency.text)
+	self.barParentName:Show()
+end
+
 -- ActiveCasting
 -- See if we're probably still casting a spell, even though some other spell END event occured
 local function ActiveCasting(self)
@@ -352,12 +363,7 @@ function ZPerl.ArcaneBar.OnEvent(self, event, unit, ...)
 			event = "UNIT_SPELLCAST_START"
 			unit = self.unit
 		else
-			self.empowered = nil
-			ClearStages(self)
-			self:Hide()
-			self.castTimeText:Hide()
-			self.barParentName:SetAlpha(conf.transparency.text)
-			self.barParentName:Show()
+			ClearInactiveCast(self)
 			return
 		end
 	end
@@ -709,6 +715,17 @@ end
 function ZPerl.ArcaneBar.OnUpdate(self, elapsed)
 	-- Secret cast times, no maths possible here
 	if ((self.timerDuration or self.unknownTime) and (self.casting or self.channeling)) then
+		-- A timer can finish without a matching stop event. Check for an empty
+		-- result without inspecting the restricted cast name or end time.
+		self.castCheckElapsed = self.castCheckElapsed + elapsed
+		if (self.castCheckElapsed >= 0.25) then
+			self.castCheckElapsed = 0
+			local query = (self.channeling or self.empowered) and UnitChannelInfo or UnitCastingInfo
+			if (select("#", query(self.unit)) == 0) then
+				ClearInactiveCast(self)
+				return
+			end
+		end
 		SecureUpdate(self, elapsed)
 		return
 	end

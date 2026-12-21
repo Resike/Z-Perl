@@ -82,6 +82,7 @@ local function PollFrames()
 	for _, self in ipairs(allFrames) do
 		local partyid = self.partyid
 		if (partyid and self:IsVisible()) then
+			ZPerl.AurasCheckVisibility(self, partyid)
 			local targetid = self.targetid
 			if pconf.range30yard then
 				UpdateRange(self, partyid)
@@ -141,9 +142,10 @@ function ZPerl.Party.UpdateDisplay(self, less)
 	UpdateCombat(self)
 	UpdatePVP(self)
 	ZPerl.UnitUpdatePortrait(self)
+	self.auraUnitVisible = ZPerl.SafeBool(UnitIsVisible(partyid))
 	ZPerl.AurasRebuild(self)
 	ZPerl.AurasUpdate(self)
-	if (self.conf and conf.highlightDebuffs.enable) then
+	if (self.conf and (conf.highlightDebuffs.enable or self.debuffHighlight)) then
 		ZPerl.CheckDebuffs(self, self.partyid)
 	end
 	UpdateTarget(self)
@@ -389,7 +391,7 @@ end
 
 -- UNIT_AURA
 function Events:UNIT_AURA()
-	if (self.conf and conf.highlightDebuffs.enable) then
+	if (self.conf and conf.highlightDebuffs.enable and not ZPerl.AurasSecret()) then
 		ZPerl.CheckDebuffs(self, self.partyid)
 	end
 end
